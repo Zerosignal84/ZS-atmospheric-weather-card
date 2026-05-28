@@ -1017,9 +1017,9 @@ class AtmosphericWeatherCard extends HTMLElement {
         this._handleWeatherChange(weatherState, newParams, hasNightChanged);
     }
     static async getConfigElement() {
-        if (!customElements.get("atmospheric-weather-card-editor")) 
+        if (!customElements.get("zs-atmospheric-weather-card-editor")) 
         { await import("./atmospheric-weather-card-editor.js?v=2026-05-17"); }
-        return document.createElement("atmospheric-weather-card-editor");
+        return document.createElement("zs-atmospheric-weather-card-editor");
     }
     static getStubConfig(hass) {
         const weatherEntity = hass ? Object.keys(hass.states).find(e => e.startsWith('weather.')) || '' : '';
@@ -4155,10 +4155,10 @@ class AtmosphericWeatherCard extends HTMLElement {
         }
     }
 }
-const CARD_NAME = 'atmospheric-weather-card';
+const CARD_NAME = 'zs-atmospheric-weather-card';
 if (!customElements.get(CARD_NAME)) {
     customElements.define(CARD_NAME, AtmosphericWeatherCard); window.customCards = window.customCards || [];
-    window.customCards.push({ type: CARD_NAME, name: 'Atmospheric Weather Card', description: 'Animated weather effects with rain, snow, clouds, stars and more' });
+    window.customCards.push({ type: CARD_NAME, name: 'ZS Atmospheric Weather Card', description: 'Animated weather effects with rain, snow, clouds, stars and more' });
 } else {
     console.info(`%c ${CARD_NAME} already defined - skipping registration`, 'color: orange; font-weight: bold;');
 }

@@ -1724,5 +1724,5 @@ class AtmosphericWeatherCardEditor extends LitElement {
                     <ha-icon icon="mdi:gesture-tap"></ha-icon>
                     <span>Tap Action</span></div>
                 ${this._renderForm([{ name: "card_tap_action", selector: { ui_action: {} } }])}</ha-expansion-panel>`;}}
-if (!customElements.get("atmospheric-weather-card-editor")) {
-    customElements.define( "atmospheric-weather-card-editor", AtmosphericWeatherCardEditor);}
+if (!customElements.get("zs-atmospheric-weather-card-editor")) {
+    customElements.define( "zs-atmospheric-weather-card-editor", AtmosphericWeatherCardEditor);}
