@@ -942,7 +942,6 @@ class AtmosphericWeatherCard extends HTMLElement {
             if (s.sub_value_entity) refs.set(s.sub_value_entity, hass.states[s.sub_value_entity]);
         }
         this._refChipEnts = refs;
-        if (this._moonRotationRad === undefined && (hass.config && hass.config.latitude) !== undefined) { this._moonRotationRad = (51 - hass.config.latitude) * (Math.PI / 180); }
         const wEntity = wObj || FALLBACK_WEATHER;
         const sunEntity = this._config.sun_entity ? hass.states[this._config.sun_entity] : null;
         const moonEntity = this._config.moon_phase_entity ? hass.states[this._config.moon_phase_entity] : null;
