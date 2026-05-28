@@ -2681,7 +2681,7 @@ class AtmosphericWeatherCard extends HTMLElement {
                 type = Math.random() > 0.55 ? 'hail' : 'rain';
             }
             const z = 0.5 + Math.random();
-            const particle = { type, x: Math.random() * w, y: Math.random() * h, z, turbulence: Math.random() * TWO_PI, _fadeIn: 1 };
+            const particle = { type, x: Math.random() * w, y: Math.random() * h, z, turbulence: Math.random() * TWO_PI };
             if (type === 'hail') {
                 Object.assign(particle, { speedY: (12 + Math.random() * 8) * z, size: (2 + Math.random() * 2) * z, rotation: Math.random() * TWO_PI, rotationSpeed: (Math.random() - 0.5) * 0.25, op: this._isLightBackground ? 0.5 + Math.random() * 0.4 : 0.4 + Math.random() * 0.4 });
             } else if (type === 'rain') {
@@ -3307,6 +3307,50 @@ class AtmosphericWeatherCard extends HTMLElement {
         }
         return mc;
     }
+    _buildMoonCraterCache(moonRadius, moonScale, useLightColors, styleKey, illumination) {
+        const size = Math.ceil(moonRadius * 2);
+        const oc = document.createElement('canvas');
+        oc.width = size; oc.height = size;
+        const octx = oc.getContext('2d', { willReadFrequently: false });
+        const ms = moonScale, lc = useLightColors, cx = size / 2, cy = size / 2;
+        const op = Math.min(1, illumination * 4.0);
+        const lcOpMul = lc ? 0.12 : 0.13, lcOpMulInner = lc ? 0.16 : 0.22;
+        const lcOpMulDetail = lc ? 0.10 : 0.13, lcOpMulRim = lc ? 0.10 : 0.12;
+        octx.save();
+        octx.beginPath(); octx.arc(cx, cy, moonRadius, 0, TWO_PI); octx.clip();
+        octx.shadowOffsetX = 0.8 * ms; octx.shadowOffsetY = 0.8 * ms;
+        octx.shadowBlur = 2.0 * ms;
+        octx.shadowColor = lc ? 'rgba(100,110,140,0.25)' : 'rgba(0,0,0,0.45)';
+        octx.globalAlpha = op * lcOpMul;
+        octx.fillStyle = lc ? 'rgb(180,190,210)' : 'rgb(30,35,50)';
+        for (let m = 0; m < MOON_CRATERS.maria.length; m++) {
+            const c = MOON_CRATERS.maria[m]; octx.beginPath();
+            octx.ellipse(cx + c.dx * ms, cy + c.dy * ms, c.rx * ms, c.ry * ms, c.rot, 0, TWO_PI);
+            octx.fill();
+        }
+        octx.globalAlpha = op * lcOpMulInner;
+        octx.fillStyle = lc ? 'rgb(170,180,200)' : 'rgb(25,30,45)';
+        for (let m = 0; m < MOON_CRATERS.mariaInner.length; m++) {
+            const c = MOON_CRATERS.mariaInner[m]; octx.beginPath();
+            octx.ellipse(cx + c.dx * ms, cy + c.dy * ms, c.rx * ms, c.ry * ms, c.rot, 0, TWO_PI);
+            octx.fill();
+        }
+        octx.shadowColor = 'transparent';
+        octx.globalAlpha = op * lcOpMulDetail;
+        octx.fillStyle = lc ? 'rgb(175,185,205)' : 'rgb(25,30,45)';
+        for (let m = 0; m < MOON_CRATERS.detail.length; m++) {
+            const c = MOON_CRATERS.detail[m];
+            fillCircle(octx, cx + c.dx * ms, cy + c.dy * ms, c.r * ms);
+        }
+        octx.globalAlpha = op * lcOpMulRim;
+        octx.fillStyle = lc ? 'rgb(255,255,255)' : 'rgb(200,210,230)';
+        for (let m = 0; m < MOON_CRATERS.rimHighlights.length; m++) {
+            const c = MOON_CRATERS.rimHighlights[m];
+            fillCircle(octx, cx + c.dx * ms, cy + c.dy * ms, c.r * ms);
+        }
+        octx.restore();
+        this._moonCraterTex = oc;
+    }
     // RENDERING (PER-FRAME)
     _drawCelestialGlow(ctx, w, h) {
         const glow = this._renderState.glow; if (!glow) return; const fadeOpacity = this._layerFadeProgress.effects;
@@ -3714,34 +3758,17 @@ class AtmosphericWeatherCard extends HTMLElement {
         ctx.save(); ctx.translate(moonX, moonY); ctx.globalAlpha = fadeOpacity;
         ctx.fillStyle = mc.limbDark; fillCircle(ctx, 0, 0, moonRadius); ctx.restore();
         ctx.restore();
-        // Craters — drawn from MOON_CRATERS geometry table, scaled with moon size.
-        // Unrolled: avoids per-frame array allocation in hot path.
+        // Craters — pre-rendered to offscreen canvas; rebuilt only when parameters change.
         if (illumination > 0.05) {
-            const op = fadeOpacity * Math.min(1, illumination * 4.0), ms = moonScale, lc = useLightColors;
-            ctx.save(); ctx.beginPath(); ctx.arc(moonX, moonY, moonRadius, 0, TWO_PI);
-            ctx.clip(); ctx.shadowOffsetX = 0.8 * ms; ctx.shadowOffsetY = 0.8 * ms;
-            ctx.shadowBlur = 2.0 * ms; ctx.shadowColor = lc ? 'rgba(100,110,140,0.25)' : 'rgba(0,0,0,0.45)'; ctx.globalAlpha = op * (lc ? 0.12 : 0.13);
-            ctx.fillStyle = lc ? 'rgb(180,190,210)' : 'rgb(30,35,50)';
-            for (let m = 0; m < MOON_CRATERS.maria.length; m++) {
-                const c = MOON_CRATERS.maria[m]; ctx.beginPath();
-                ctx.ellipse(moonX + c.dx * ms, moonY + c.dy * ms, c.rx * ms, c.ry * ms, c.rot, 0, TWO_PI);
-                ctx.fill();
+            const craterKey = `${moonRadius}_${moonScale}_${useLightColors}_${mStyleKey}_${illumination}`;
+            if (!this._moonCraterTex || this._moonCraterKey !== craterKey) {
+                this._moonCraterKey = craterKey;
+                this._buildMoonCraterCache(moonRadius, moonScale, useLightColors, mStyleKey, illumination);
             }
-            ctx.globalAlpha = op * (lc ? 0.16 : 0.22); ctx.fillStyle = lc ? 'rgb(170,180,200)' : 'rgb(25,30,45)';
-            for (let m = 0; m < MOON_CRATERS.mariaInner.length; m++) {
-                const c = MOON_CRATERS.mariaInner[m]; ctx.beginPath();
-                ctx.ellipse(moonX + c.dx * ms, moonY + c.dy * ms, c.rx * ms, c.ry * ms, c.rot, 0, TWO_PI);
-                ctx.fill();
-            }
-            ctx.shadowColor = 'transparent'; ctx.globalAlpha = op * (lc ? 0.10 : 0.13); ctx.fillStyle = lc ? 'rgb(175,185,205)' : 'rgb(25,30,45)';
-            for (let m = 0; m < MOON_CRATERS.detail.length; m++) {
-                const c = MOON_CRATERS.detail[m]; fillCircle(ctx, moonX + c.dx * ms, moonY + c.dy * ms, c.r * ms);
-            }
-            ctx.globalAlpha = op * (lc ? 0.10 : 0.12); ctx.fillStyle = lc ? 'rgb(255,255,255)' : 'rgb(200,210,230)';
-            for (let m = 0; m < MOON_CRATERS.rimHighlights.length; m++) {
-                const c = MOON_CRATERS.rimHighlights[m]; fillCircle(ctx, moonX + c.dx * ms, moonY + c.dy * ms, c.r * ms);
-            }
-            ctx.globalAlpha = 1; ctx.restore();
+            ctx.save();
+            ctx.globalAlpha = fadeOpacity;
+            ctx.drawImage(this._moonCraterTex, moonX - moonRadius, moonY - moonRadius);
+            ctx.restore();
         }
         ctx.restore();
     }
@@ -3906,7 +3933,9 @@ class AtmosphericWeatherCard extends HTMLElement {
         for (let i = 0; i < len; i++) {
             const f = this._fogBanks[i]; f.x += f.speed; f.phase += 0.008;
             if (f.x > w + f.w / 2) f.x = -f.w / 2; if (f.x < -f.w / 2) f.x = w + f.w / 2; const undulation = Math.sin(f.phase) * 5;
-            if (!f._g) {
+            const gKey = `${this._isLightBackground}_${this._isTimeNight}`;
+            if (!f._g || f._gKey !== gKey) {
+                f._gKey = gKey;
                 const color = this._isLightBackground ? '190,200,215' : (this._isTimeNight ? '85,90,105' : '72,81,95');
                 const g = ctx.createRadialGradient(0, 0, 0, 0, 0, f.w / 2);
                 g.addColorStop(0, `rgba(${color},1)`);
